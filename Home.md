@@ -16,5 +16,5 @@ DAO gebruikt **Mixed-Integer Linear Programming (MILP)** om een optimale strateg
 
 # Repository en documentatie
 - **[GitHub Repository](https://github.com/corneel27/day-ahead)** – Bevat de volledige codebase en actieve discussies.
-- **[Installatiehandleiding](https://github.com/corneel27/day-ahead/blob/main/dao/DOCS.md)** – Gedetailleerde instructies voor installatie en configuratie.
+- **[Installatiehandleiding](https://github.com/corneel27/day-ahead/blob/main/dao/DOCS.md)** – Gedetailleerde instructies voor installatie en configuratie die nog niet in deze WIKI zijn verwerkt.
 - **[Tweakers Forum](https://gathering.tweakers.net/forum/list_messages/2293338)** – Community-discussies en inzichten over DAO.
