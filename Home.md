@@ -1,5 +1,5 @@
 # Introductie
-Day Ahead Optimizer (DAO) is een softwareoplossing die helpt bij het optimaliseren van energieverbruik en -opslag op basis van dynamische energieprijzen. DAO verzamelt gegevens van energiemarkten zoals Entsoe en NordPool, evenals weersvoorspellingen, en gebruikt geavanceerde algoritmen om de inzet van batterijen, warmtepompen, (warmtepomp)boilers en elektrische voertuigen te optimaliseren.
+Day Ahead Optimizer (DAO) is een softwareoplossing die helpt bij het optimaliseren van energieverbruik en -opslag op basis van dynamische energieprijzen. DAO verzamelt gegevens van energiemarkten zoals Entsoe, Tibber en NordPool, evenals weersvoorspellingen, en gebruikt geavanceerde algoritmen om de inzet van batterijen, warmtepompen, (warmtepomp)boilers en elektrische voertuigen te optimaliseren.
 
 # Belangrijkste functies
 - **Dynamische energieprijsanalyse**: DAO haalt actuele energieprijzen op en gebruikt deze voor optimalisatie.
