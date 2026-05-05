@@ -14,6 +14,28 @@ DAO gebruikt **Mixed-Integer Linear Programming (MILP)** om een optimale strateg
 - Laad- en ontlaadstrategieën voor batterijen en elektrische voertuigen.
 - Verwarmingsmomenten voor warmtepompen en (warmtepomp)boilers.
 
+# Bekijk de optimalisatie resultaten
+Gebruik hiervoor de webinterface:
+![home_1](https://github.com/corneel27/day-ahead/raw/main/dao/images/home_1.png)
+
+De "grafiek" visualiseert de planningsresultaten voor de komende 24 uur. Via de scheduler wordt deze planning elk interval ("15 min" of "1 uur") geactualiseerd op basis van wijzigingen in de inputs. 
+
+![optimalisering](https://github.com/corneel27/day-ahead/raw/main/dao/images/optimum2300.png "optimalisering")
+
+De "tabel" knop (rechts van de "grafiek") toont de bijbehorende DAO log file met daarin de details van de berekeningen en de acties voor het komende interval (b.v. start laden electrisch auto, stop warmtepomp, etc.).
+Gebruik de "grafiek" en "tabel" knoppen om te wisselen tussen grafiek=plaatje en tabel=log file text bestand. DAO bewaart deze gegevens voor een periode van 7 dagen (kan in de config worden aangepast d.m.v de  "history": { "save_days": 7 } setting). Met de actieknoppen kunnen files van eerdere tijdstippen worden opgezocht en bekeken:
+
+|Actie|Resultaat|
+|-|-|
+|First|toont de oudste file|
+|Fast Reverese|springt 6 uur terug in de tijd en toont de bijbehorende file|
+|Reverse|toont de file van het vorige interval (15 min of 1 uur terug in de tijd)|
+|Datum en tijd|toont de file die het dichts bij het gekozen tijdstip ligt|
+|Forward|toont de file van het volgende interval (15 min of 1 uur verder in de tijd)|
+|Fast Forward|springt 6 uur vooruit in de tijd en toont de bijbehorende file|
+|Last|toont de meest recente file|
+
+
 # Repository en documentatie
 - **[GitHub Repository](https://github.com/corneel27/day-ahead)** – Bevat de volledige codebase en actieve discussies.
 - **[Installatiehandleiding](https://github.com/corneel27/day-ahead/blob/main/dao/DOCS.md)** – Gedetailleerde instructies voor installatie en configuratie die nog niet in deze WIKI zijn verwerkt.
