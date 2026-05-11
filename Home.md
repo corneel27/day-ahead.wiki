@@ -14,11 +14,14 @@ DAO gebruikt **Mixed-Integer Linear Programming (MILP)** om een optimale strateg
 - Laad- en ontlaadstrategieën voor batterijen en elektrische voertuigen.
 - Verwarmingsmomenten voor warmtepompen en (warmtepomp)boilers.
 
-# Bekijk de optimalisatie resultaten
+DAO doet een **PLANNING** of basis van "minimale kosten" of "minimaal verbruik" voor de komende 1.0-1.5 dag en schrijft de optimalisatieresultaten voor de eerstvolgende periode (kwartier of uur) naar entiteiten in Home Assistant. Automations binnen Home Assistent moeten vervolgens zorgen voor het **UITVOEREN** van de planning (start EV laden, stop ontladen van de thuisbatterij,...). Het verdient aanbeveling om DAO, voor elke nieuwe periode, steeds opnieuw te laten optimaliseren zodat de planning kan reageren op wijzigingen in de "omstandigheden"  (energieprijzen, meteo gegevens, EV is verbonden en moet geladen worden, temperatuurinstelling voor de warmtepomp is veranderd,...). 
+
+# Bekijk de optimalisatieresultaten
 Gebruik hiervoor de webinterface:
+
 ![home_1](https://github.com/corneel27/day-ahead/raw/main/dao/images/home_1.png)
 
-De "grafiek" visualiseert de planningsresultaten voor de komende 24 uur. Via de scheduler wordt deze planning elk interval ("15 min" of "1 uur") geactualiseerd op basis van wijzigingen in de inputs. 
+De "grafiek" visualiseert de planningsresultaten voor de komende uren waarvoor energieprijzen beschikbaar zijn.  
 
 ![optimalisering](https://github.com/corneel27/day-ahead/raw/main/dao/images/optimum2300.png "optimalisering")
 
