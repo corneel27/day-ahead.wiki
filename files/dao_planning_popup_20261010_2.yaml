@@ -1,0 +1,422 @@
+# DAO Planning als popup — plak dit in een dashboard (Kaart toevoegen > Handmatig).
+# Vereist: button-card en Bubble Card (HACS). Openen: knop met tap_action navigate naar #planning.
+# Pas alleen het blok 'variables' aan.
+type: custom:bubble-card
+card_type: pop-up
+hash: '#planning'
+show_header: false
+width_desktop: 1400px
+bg_color: '#121417'
+bg_opacity: 100
+bg_blur: 0
+shadow_opacity: 0
+styles: |
+  .bubble-pop-up { --bubble-pop-up-border-radius: 20px; --bubble-pop-up-background-color: #121417;
+    border: 1px solid #252729 !important; }
+  .bubble-backdrop { background-color: rgba(4,4,5,0.78) !important; }
+  .bubble-pop-up-container { padding: 24px !important; }
+cards:
+  - type: custom:button-card
+    variables:
+      # ===== 1. DAO-sensoren =====
+      # Standaardnamen van Day Ahead Optimizer. De namen kunnen per installatie verschillen:
+      # zoek in Ontwikkelaarshulpmiddelen > Statussen op "dao". Heeft jouw DAO aparte sensoren
+      # voor vandaag en morgen? Zet ze dan allebei als lijst, bijvoorbeeld:
+      #   dao_accu_laden:
+      #     - sensor.dao_battery_in_vandaag
+      #     - sensor.dao_battery_in_morgen
+      # Uur- en kwartierdata worden allebei herkend.
+      dao_prijs: sensor.da_price
+      dao_zon: sensor.dao_solar_production_dc
+      dao_net_afname: sensor.dao_grid_consumption
+      dao_net_teruglevering: sensor.dao_grid_production
+      dao_accu_laden: sensor.dao_bat_in
+      dao_accu_ontladen: sensor.dao_bat_out
+      dao_soc: sensor.dao_soc
+
+      # ===== 2. Je eigen meters (kWh-tellers die alleen oplopen) =====
+      # Hiermee tonen afgelopen uren wat er echt gemeten is. Meerdere sensoren mag (bijv. tarief 1 + 2).
+      meter_zon:
+        - sensor.VERVANG_zonnepanelen_totaal
+      meter_net_afname:
+        - sensor.dsmr_reading_electricity_delivered_1
+        - sensor.dsmr_reading_electricity_delivered_2
+      meter_net_teruglevering:
+        - sensor.dsmr_reading_electricity_returned_1
+        - sensor.dsmr_reading_electricity_returned_2
+      meter_accu_laden:
+        - sensor.VERVANG_accu_geladen_totaal
+      meter_accu_ontladen:
+        - sensor.VERVANG_accu_ontladen_totaal
+      # Laadtoestand van je thuisaccu in % (voor de gemeten SoC-lijn)
+      accu_soc: sensor.VERVANG_accu_soc
+
+      # ===== 3. Optioneel (leeg laten = uit) =====
+      # Laadpaal: kWh-teller. Leeg laten = geen Auto-rij.
+      auto_laadpaal: ""
+      # Schakelaar die de DAO aanzet als hij de accu dit kwartier laat balanceren (zelfconsumptie),
+      # bijv. input_boolean.dao_balance_switch. Leeg = geen melding.
+      modus_schakelaar: ""
+      # Sensor met spotprijzen voor morgen (Nord Pool of ENTSO-e). Leeg = geen knop Morgen.
+      prijzen_morgen: ""
+      titel: Planning
+      sluitknop: true
+      # Breedte van een uurkolom: auto = kaartbreedte vullen (minimaal 40 px), of een getal, bijv. 40
+      kolombreedte: auto
+    # Ververs de kaart als deze sensoren veranderen: zet hier al je DAO-sensoren van hierboven
+    triggers_update:
+      - sensor.da_price
+      - sensor.dao_solar_production_dc
+      - sensor.dao_grid_consumption
+      - sensor.dao_grid_production
+      - sensor.dao_bat_in
+      - sensor.dao_bat_out
+      - sensor.dao_soc
+    # ---------- vanaf hier niets aanpassen ----------
+    show_name: false
+    show_icon: false
+    show_state: false
+    show_label: false
+    tap_action:
+      action: none
+    styles:
+      card:
+        - background: "transparent"
+        - border: "none"
+        - border-radius: "0"
+        - box-shadow: "none"
+        - padding: "0"
+        - overflow: "visible"
+        - pointer-events: "auto"
+        - color: "#f0f2f4"
+        - font-family: "Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+        - font-size: "14px"
+        - line-height: "normal"
+        - font-variant-numeric: "tabular-nums"
+        - -webkit-tap-highlight-color: "transparent"
+      grid:
+        - grid-template-areas: '"html"'
+        - grid-template-columns: minmax(0,1fr)
+      custom_fields:
+        html:
+          - justify-self: stretch
+          - text-align: left
+          - min-width: "0"
+          - white-space: normal
+    custom_fields:
+      html: |-
+        [[[
+        // ===== Configuratie: komt uit 'variables' van de kaart (zie YAML) =====
+        const V=variables||{};
+        const LS=v=>(Array.isArray(v)?v:(v?[v]:[])).map(x=>String(x||'').trim()).filter(Boolean);
+        const S1=v=>String(v||'').trim();
+        const LD=(v,d)=>{const l=LS(v);return l.length?l:[d];};
+        const CFG={price:S1(V.dao_prijs)||'sensor.da_price',zon:LD(V.dao_zon,'sensor.dao_solar_production_dc'),
+          gi:LD(V.dao_net_afname,'sensor.dao_grid_consumption'),go:LD(V.dao_net_teruglevering,'sensor.dao_grid_production'),
+          bi:LD(V.dao_accu_laden,'sensor.dao_bat_in'),bo:LD(V.dao_accu_ontladen,'sensor.dao_bat_out'),soc:LD(V.dao_soc,'sensor.dao_soc'),
+          pv:LS(V.meter_zon),imp:LS(V.meter_net_afname),exp:LS(V.meter_net_teruglevering),bin:LS(V.meter_accu_laden),bout:LS(V.meter_accu_ontladen),
+          bsoc:S1(V.accu_soc),ev:S1(V.auto_laadpaal),mode:S1(V.modus_schakelaar),spot:S1(V.prijzen_morgen)};
+        const EV=!!CFG.ev;
+        // DAO-bronnen: elke regel mag een lijst zijn (bijv. aparte sensoren voor vandaag en morgen)
+        const DAO={price:CFG.price,zon:CFG.zon,gi:CFG.gi,go:CFG.go,bi:CFG.bi,bo:CFG.bo,soc:CFG.soc};
+        const EL=e=>(Array.isArray(e)?e:[e]).filter(Boolean);
+        // DAO-sensoren zijn soms even 'unavailable' (herstart HA/DAO): val terug op laatst bekende data
+        const LC=window.__dplLast||(window.__dplLast={});
+        let STALE=false;
+        const AT1=e=>{const s=states[e];const d=s&&s.attributes&&s.attributes.data;if(Array.isArray(d)&&d.length){LC[e]=d;return d;}if(LC[e]){STALE=true;return LC[e];}return [];};
+        const AT=e=>[].concat(...EL(e).map(AT1));
+        (()=>{const DE=[...EL(DAO.price),...EL(DAO.zon),...EL(DAO.gi),...EL(DAO.go),...EL(DAO.bi),...EL(DAO.bo)];
+          const MISS=DE.filter(e=>{const s=states[e];return !(s&&s.attributes&&Array.isArray(s.attributes.data)&&s.attributes.data.length)&&!LC[e];});
+          const W=window.__dplLastF||(window.__dplLastF={busy:false,t:0});
+          if(MISS.length&&!W.busy&&Date.now()-W.t>60000&&hass&&hass.callWS){W.busy=true;W.t=Date.now();
+            hass.callWS({type:'history/history_during_period',start_time:new Date(Date.now()-12*3600e3).toISOString(),entity_ids:MISS,minimal_response:false,no_attributes:false,significant_changes_only:false})
+             .then(r=>{MISS.forEach(e=>{const L=(r[e]||[]).filter(x=>x.a&&Array.isArray(x.a.data)&&x.a.data.length);if(L.length)LC[e]=L[L.length-1].a.data;});W.busy=false;
+               ((window.__dplS2&&window.__dplS2.cards)||[]).forEach(c=>{try{c.requestUpdate('_config');}catch(err){}});})
+             .catch(()=>{W.busy=false;});
+          }
+        })();
+        const p2=n=>String(n).padStart(2,'0');
+        const nowD=new Date(); const nowK=nowD.toLocaleDateString('en-CA')+' '+p2(nowD.getHours())+':00';
+        const todayS=nowD.toLocaleDateString('en-CA');
+        // tijdreeks per uniek tijdstip; kwartierwaarden (kWh) worden per uur opgeteld
+        const byT=rows=>{const m={};rows.forEach(r=>{const t=String(r.time||'').slice(0,16);if(t.length===16)m[t]=parseFloat(r.value)||0;});return m;};
+        const sumH=tm=>{const h={};Object.keys(tm).forEach(t=>{const k=t.slice(0,13)+':00';h[k]=(h[k]||0)+tm[t];});return h;};
+        const isQ=tm=>!!tm&&Object.keys(tm).some(t=>t.slice(14,16)!=='00');
+        const byHour=e=>sumH(byT(AT(e)));
+        const price={}, prod={}, pc={}, PQ={};
+        AT(DAO.price).forEach(r=>{const k=(r.time||'').slice(0,13)+':00';(PQ[k]=PQ[k]||[]).push(parseFloat(r.da_cons)||0);price[k]=(price[k]||0)+(parseFloat(r.da_cons)||0);prod[k]=(prod[k]||0)+(parseFloat(r.da_prod)||0);pc[k]=(pc[k]||0)+1;});
+        Object.keys(price).forEach(k=>{price[k]/=pc[k];prod[k]/=pc[k];});
+        // prijzen morgen: DAO publiceert alleen vandaag; afleiden uit spotprijs-sensor via lineaire fit op vandaag (exact: btw + opslag)
+        const EST={};
+        (()=>{const SRC=[];if(CFG.spot){const A=(states[CFG.spot]||{}).attributes||{};if('prices_tomorrow' in A)SRC.push([CFG.spot,'prices_today','prices_tomorrow','time','price']);else if('raw_tomorrow' in A)SRC.push([CFG.spot,'raw_today','raw_tomorrow','start','value']);}
+          const sk=t=>String(t||'').replace('T',' ').slice(0,16);
+          for(const [ent,aT,aM,kT,kV] of SRC){const SA=states[ent]; if(!SA||!SA.attributes) continue;
+            const tom=SA.attributes[aM]||[]; if(!tom.length) continue;
+            const sp={}; (SA.attributes[aT]||[]).forEach(r=>sp[sk(r[kT])]=+r[kV]);
+            const xs=[],yc=[],yp=[]; AT(DAO.price).forEach(r=>{const x=sp[sk(r.time)]; if(x!=null&&!isNaN(x)){xs.push(x);yc.push(+r.da_cons);yp.push(+r.da_prod);}});
+            if(xs.length<8) continue;
+            const fit=ys=>{const n=xs.length,mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n;let sxy=0,sxx=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)*(x-mx);});const a=sxx?sxy/sxx:1;return [a,my-a*mx];};
+            const fc=fit(yc), fp=fit(yp); const tc={},tp={},tn={};
+            tom.forEach(r=>{const k=sk(r[kT]).slice(0,13)+':00'; if(k in price) return; const x=+r[kV]; if(isNaN(x)) return;
+              tc[k]=(tc[k]||0)+fc[0]*x+fc[1]; tp[k]=(tp[k]||0)+fp[0]*x+fp[1]; tn[k]=(tn[k]||0)+1;});
+            Object.keys(tn).forEach(k=>{price[k]=tc[k]/tn[k]; prod[k]=tp[k]/tn[k]; EST[k]=1;});
+            if(Object.keys(tn).length) break;
+          }
+        })();
+        const ZON=byHour(DAO.zon), GIN=byHour(DAO.gi), GOUT=byHour(DAO.go), BIN=byHour(DAO.bi), BOUT=byHour(DAO.bo);
+        // Measured: hourly statistics (change) of HA energy sensors, cached on window and refreshed every 5 min
+        const SID={};const KP=[],KGI=[],KGO=[],KBI=[],KBO=[];[['pv',CFG.pv,KP],['gi',CFG.imp,KGI],['go',CFG.exp,KGO],['bi',CFG.bin,KBI],['bo',CFG.bout,KBO]].forEach(([p,l,K])=>l.forEach((e,i)=>{SID[p+i]=e;K.push(p+i);}));if(EV)SID.ev=CFG.ev;
+        const C=window.__dplS2||(window.__dplS2={t:0,d:{},busy:false,cards:new Set()});
+        C.cards.add(this);
+        if(Object.keys(SID).length&&!C.busy && Date.now()-C.t>300000 && hass && hass.callWS){
+          C.busy=true; const st=new Date(); st.setHours(0,0,0,0); st.setDate(st.getDate()-1);
+          hass.callWS({type:'recorder/statistics_during_period',start_time:st.toISOString(),period:'hour',statistic_ids:Object.values(SID),types:['change']})
+           .then(r=>{const d={};Object.entries(SID).forEach(([a,id])=>{const m={};(r[id]||[]).forEach(x=>{const t=new Date(typeof x.start==='number'?x.start:Date.parse(x.start));m[t.toLocaleDateString('en-CA')+' '+p2(t.getHours())+':00']=parseFloat(x.change)||0;});d[a]=m;});C.d=d;C.t=Date.now();C.busy=false;C.cards.forEach(c=>{try{if(c.isConnected)c.requestUpdate('_config');else C.cards.delete(c);}catch(e){}});})
+           .catch(()=>{C.busy=false;C.t=Date.now();});
+        }
+        const M=(a,k)=>(C.d[a]&&C.d[a][k]!==undefined)?C.d[a][k]:null;
+        const keys=Object.keys(price).filter(k=>k>=todayS+' 00:00').sort();
+        // rij-bouwer: gemeten waar mogelijk, anders DAO-bron S; null = geen data (wordt '—'), 0 = echt nul
+        const mkRow=(k,S,pr,pd,past,now)=>{
+          const meas=past&&KP.length>0&&KGI.length>0&&KP.every(a=>M(a,k)!==null);
+          const dao=(k in S.zon)||(k in S.gi)||(k in S.go)||(k in S.bi)||(k in S.bo), miss=!meas&&!dao;
+          const MS=(p,n)=>{const a=p.map(x=>M(x,k)),b=n.map(x=>M(x,k));if(a.concat(b).some(v=>v===null))return null;return a.reduce((s,v)=>s+v,0)-b.reduce((s,v)=>s+v,0);};
+          const zon=meas?-MS(KP,[]):(dao?-(S.zon[k]||0):null);
+          const net=meas?MS(KGI,KGO):(dao?(S.gi[k]||0)-(S.go[k]||0):null);
+          const acc=meas?MS(KBI,KBO):(dao?(S.bi[k]||0)-(S.bo[k]||0):null);
+          const auto=(EV&&past)?M('ev',k):null;
+          const huis=(zon===null||net===null||acc===null)?null:Math.max(0,-zon+net-acc-(auto||0));
+          const cost=net===null?null:(net>=0?net*pr:net*pd);
+          return {k,day:k.slice(0,10),h:k.slice(11,13),price:pr,zon,net,acc,auto,huis,cost,past,meas,miss,now};
+        };
+        let H=keys.map(k=>mkRow(k,{zon:ZON,gi:GIN,go:GOUT,bi:BIN,bo:BOUT},price[k],prod[k],k<nowK,k===nowK));
+        // gisteren: plan (eerste snapshot) + geregistreerd (laatste stand) + prijzen uit de recorder-historie
+        const ydS=(()=>{const d=new Date(nowD);d.setDate(d.getDate()-1);return d.toLocaleDateString('en-CA');})();
+        const Y=window.__dplY||(window.__dplY={day:'',t:0,ok:false,busy:false,p:{},r:{},price:{},prod:{},pq:{},rq:{}});
+        if(Y.day!==ydS){Y.day=ydS;Y.ok=false;Y.t=0;Y.p={};Y.r={};Y.price={};Y.prod={};Y.pq={};Y.rq={};}
+        if(window.__dplDay==='yes'&&!Y.busy&&(!Y.ok||Date.now()-Y.t>3600000)&&hass&&hass.callWS){Y.busy=true;
+          const YE={zon:DAO.zon,gi:DAO.gi,go:DAO.go,bi:DAO.bi,bo:DAO.bo,so:DAO.soc};
+          hass.callWS({type:'history/history_during_period',start_time:new Date(ydS+'T00:00:00').toISOString(),end_time:new Date(todayS+'T00:00:00').toISOString(),entity_ids:[].concat(...Object.values(YE).map(EL),EL(DAO.price)),minimal_response:false,no_attributes:false,significant_changes_only:false})
+           .then(r=>{const cnt=x=>(x.a&&Array.isArray(x.a.data))?x.a.data.filter(y=>String(y.time||'').startsWith(ydS)).length:0;
+             const toTM=e=>{const m={};if(e)e.a.data.forEach(y=>{const t=String(y.time||'').slice(0,16);if(t.startsWith(ydS))m[t]=parseFloat(y.value)||0;});return m;};
+             const agg=(tm,a)=>{if(a!=='so')return sumH(tm);const o={};Object.keys(tm).forEach(t=>{if(t.slice(14,16)==='00')o[t.slice(0,13)+':00']=tm[t];});return o;};
+             const P={},Rc={},RQ={};Object.entries(YE).forEach(([a,ids])=>{const pt={},rt={};EL(ids).forEach(id=>{const L=(r[id]||[]).filter(x=>cnt(x)>0),f=toTM(L.find(x=>cnt(x)>=20)||L[0]),l=toTM(L[L.length-1]);
+               Object.keys(f).forEach(t=>{if(!(t in pt))pt[t]=f[t];});Object.keys(l).forEach(t=>{if(!(t in rt))rt[t]=l[t];});});P[a]=agg(pt,a);Rc[a]=agg(rt,a);RQ[a]=rt;});
+             const PL=(r[EL(DAO.price)[0]]||[]).filter(x=>cnt(x)>0),pe=PL[PL.length-1],pr={},pd={},pc={},pq={};
+             if(pe)pe.a.data.forEach(y=>{const t=String(y.time||'');if(!t.startsWith(ydS))return;const k=t.slice(0,13)+':00';(pq[k]=pq[k]||[]).push(parseFloat(y.da_cons)||0);pr[k]=(pr[k]||0)+(parseFloat(y.da_cons)||0);pd[k]=(pd[k]||0)+(parseFloat(y.da_prod)||0);pc[k]=(pc[k]||0)+1;});
+             Object.keys(pc).forEach(k=>{pr[k]/=pc[k];pd[k]/=pc[k];});
+             Object.assign(Y,{p:P,r:Rc,price:pr,prod:pd,pq:pq,rq:RQ,ok:true,t:Date.now(),busy:false});
+             C.cards.forEach(c=>{try{if(c.isConnected)c.requestUpdate('_config');}catch(e){}});})
+           .catch(()=>{Y.busy=false;Y.ok=true;Y.t=Date.now();});
+        }
+        // dagkeuze: gisteren, vandaag of morgen (morgen zodra de DAO prijzen voor morgen heeft)
+        const tomS=(()=>{const d=new Date(nowD);d.setDate(d.getDate()+1);return d.toLocaleDateString('en-CA');})();
+        const hasTom=H.some(x=>x.day===tomS);
+        const YES=window.__dplDay==='yes';
+        const TOM=window.__dplDay==='tom'&&hasTom;
+        if(YES){const e={},g=a=>Y.r[a]||e;H=Object.keys(Y.price).filter(k=>k.startsWith(ydS)).sort().map(k=>mkRow(k,{zon:g('zon'),gi:g('gi'),go:g('go'),bi:g('bi'),bo:g('bo')},Y.price[k],Y.prod[k],true,false));}
+        else H=H.filter(x=>x.day===(TOM?tomS:todayS));
+
+        // ---- kop: titel, subtitel, configuratiecontrole, sluitknop (popup) ----
+        const lastH=H.length?H[H.length-1]:null, dnm=YES?'gisteren':(TOM?'morgen':'vandaag');
+        const allE=[CFG.price,...CFG.zon,...CFG.gi,...CFG.go,...CFG.bi,...CFG.bo,...CFG.soc,...CFG.pv,...CFG.imp,...CFG.exp,...CFG.bin,...CFG.bout,CFG.bsoc,CFG.ev,CFG.mode,CFG.spot].filter(Boolean);
+        const missE=[...new Set(allE.filter(e=>!states[e]))];
+        const noMeters=!CFG.pv.length||!CFG.imp.length;
+        const CLOSE=V.sluitknop?`<span onpointerup="history.pushState(null,'',location.pathname+location.search);window.dispatchEvent(new Event('location-changed'));" style="flex:none;width:44px;height:44px;border-radius:10px;background:#1b1d20;border:1px solid #2a2b2e;display:grid;place-items:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ccced1" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></span>`:'';
+        const HEAD=`<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+        <span style="flex:none;width:44px;height:44px;border-radius:50%;background:#252729;display:grid;place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#55aee8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM22 11v2"></path></svg></span>
+        <div style="flex:1;min-width:0;"><div style="font-size:20px;font-weight:600;">${V.titel||'Planning'}</div>
+        <div style="font-size:14px;color:#a1a5ab;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${dnm} 00:00 – ${lastH?dnm+' '+lastH.h+':00':'–'} · ${STALE?'<span style="color:#f2af48;">DAO even niet bereikbaar · laatst bekende planning</span> · ':''}${TOM?'DAO-forecast · ':''}prijs per kWh incl. belasting</div></div>${CLOSE}</div>
+        ${missE.length?`<div style="background:#2a2011;border:1px solid #4f3815;color:#f2af48;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px;">Niet gevonden in Home Assistant: ${missE.join(', ')} — controleer de variables van deze kaart.</div>`:''}
+        ${noMeters?`<div style="background:#202225;color:#a1a5ab;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px;">Geen meters ingesteld (meter_zon / meter_net_afname): afgelopen uren tonen de DAO-registratie in plaats van gemeten waarden.</div>`:''}`;
+        window.__dplSet=function(k,v){window[k]=v;setTimeout(function(){(window.__dplS2&&window.__dplS2.cards||[]).forEach(function(c){try{c.requestUpdate('_config')}catch(e){}})},60);};
+        const segD=(lbl,val,on,dis,tip)=>`<span onpointerup="${(on||dis)?'':`__dplSet('__dplDay','${val}')`}" title="${dis?tip:''}" style="cursor:${dis?'default':'pointer'};touch-action:manipulation;user-select:none;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;${on?'background:#252729;color:#f0f2f4;':(dis?'color:#45484d;':'color:#83868c;')}">${lbl}</span>`;
+        const dayT=`<span style="display:inline-flex;background:#202225;border-radius:8px;padding:2px;gap:2px;">${segD('Gisteren','yes',YES,false,'')}${segD('Vandaag','today',!YES&&!TOM,false,'')}${segD('Morgen','tom',TOM,!hasTom,'Prijzen voor morgen komen meestal rond 13:00')}</span>`;
+        if(!H.length) return `${HEAD}<div style="margin:0 0 14px;">${dayT}</div><div style="font-size:14px;color:#83868c;padding:16px 4px;">${YES?(Y.ok?'Geen gegevens van gisteren gevonden in de historie.':'Gisteren laden uit de historie…'):'Nog geen planning beschikbaar — de DAO heeft nog geen prijzen.'}</div>`;
+        const DN=['zo','ma','di','wo','do','vr','za'], MN=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+        const lblD=d=>{const x=new Date(d+'T00:00:00');return `${DN[x.getDay()]} ${x.getDate()} ${MN[x.getMonth()]}`;};
+        const nl=(v,d)=>(Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','−');
+        // price classes: tertiles over the shown hours
+        const ps=H.map(x=>x.price).slice().sort((a,b)=>a-b);
+        const q1=ps[Math.floor(ps.length/3)], q2=ps[Math.floor(ps.length*2/3)];
+        const pcol=v=>v<q1?'#6fd087':(v>=q2?'#f2af48':'#4a4d52');
+        const pmax=Math.max(...ps,0.01), pmin=Math.min(...ps,0);
+        const LW=112, BH=120;
+        // kolombreedte: getal in px, of 'auto' = kaartbreedte vullen (minimaal 40 px)
+        const CW=(()=>{const kb=V.kolombreedte;if(kb!==undefined&&kb!==''&&String(kb)!=='auto'&&!isNaN(+kb))return Math.max(24,+kb);
+          if(!this.__dplRO&&window.ResizeObserver){this.__dplRO=new ResizeObserver(()=>{const w=this.offsetWidth;if(w&&Math.abs(w-(this.__dplW||0))>8){this.__dplW=w;setTimeout(()=>{try{this.requestUpdate('_config');}catch(e){}},30);}});try{this.__dplRO.observe(this);}catch(e){}}
+          const W=this.__dplW||this.offsetWidth||0;const hc=this.shadowRoot&&this.shadowRoot.querySelector('ha-card');const pd=hc?(parseFloat(getComputedStyle(hc).paddingLeft)||0):20;
+          const avail=W-2*pd-34-LW-152;return Math.max(40,Math.floor(avail/Math.max(1,H.length)));})();
+        // day totals
+        const days=[...new Set(H.map(x=>x.day))];
+        const tot=days.map(d=>{const c=H.filter(x=>x.day===d).reduce((s,x)=>s+(x.cost||0),0);return `<span style="display:inline-flex;align-items:center;gap:6px;background:#202225;border-radius:8px;padding:5px 10px;font-size:13px;white-space:nowrap;"><span style="color:#a1a5ab;">${d===todayS?'Vandaag':(d===ydS?'Gisteren':'Morgen')}</span><strong style="font-weight:600;color:${c<0?'#6fd087':'#f0f2f4'};">${d!==tomS?'':'verwacht '}${c<0?'opbrengst':'kosten'} € ${nl(Math.abs(c),2)}</strong></span>`;}).join('');
+        // ---- Forecast vs Actual (vandaag, 00:00 t/m vorig uur) ----
+        const FE={zon:DAO.zon,gi:DAO.gi,go:DAO.go,bi:DAO.bi,bo:DAO.bo,so:DAO.soc};
+        const F=window.__dplFc||(window.__dplFc={day:'',t:0,d:null,at:null,busy:false});
+        if(F.day!==todayS){F.day=todayS;F.d=null;F.t=0;}
+        if(!F.busy&&(!F.d||Date.now()-F.t>1800000)&&hass&&hass.callWS){
+          F.busy=true; const st=new Date(); st.setHours(0,0,0,0);
+          hass.callWS({type:'history/history_during_period',start_time:st.toISOString(),entity_ids:[].concat(...Object.values(FE).map(EL)),minimal_response:false,no_attributes:false,significant_changes_only:false})
+           .then(r=>{const d={};let at=null;Object.entries(FE).forEach(([a,ids])=>{const tm={};
+              const cnt=x=>(x.a&&Array.isArray(x.a.data))?x.a.data.filter(y=>String(y.time||'').startsWith(todayS)).length:0;
+              EL(ids).forEach(id=>{const L=r[id]||[];const e=L.find(x=>cnt(x)>=20)||L.find(x=>cnt(x)>0);
+                if(e){e.a.data.forEach(y=>{const t=String(y.time||'').slice(0,16);if(t.length===16&&!(t in tm))tm[t]=parseFloat(y.value)||0;});const ts=(e.lu||e.lc||0)*1000;if(!at||ts>at)at=ts;}});
+              if(a==='so'){const m={};Object.keys(tm).forEach(t=>{if(t.slice(14,16)==='00')m[t.slice(0,13)+':00']=tm[t];});d[a]=m;}else d[a]=sumH(tm);});
+             F.d=d;F.at=at;F.t=Date.now();F.busy=false;
+             C.cards.forEach(c=>{try{if(c.isConnected)c.requestUpdate('_config');}catch(e){}});})
+           .catch(()=>{F.busy=false;F.t=Date.now();});
+        }
+        const KEYS=['zon','net','acc','huis','auto','cost'], SG=[true,true,true,false,false,false];
+        const pastT=H.filter(x=>x.past);
+        // planbron: vandaag = snapshot van 00:00 (F), gisteren = eerste plan uit de historie (Y)
+        const PD=YES?(Y.ok?Y.p:null):F.d, PR=YES?Y.price:price, PP=YES?Y.prod:prod;
+        const A={}; KEYS.forEach(k=>{const v=pastT.filter(x=>x[k]!==null&&x[k]!==undefined);A[k]=v.length?v.reduce((s,x)=>s+x[k],0):null;});
+        let Fc=null;
+        if(TOM){Fc={zon:0,net:0,acc:0,huis:0,auto:null,cost:0};H.forEach(x=>{['zon','net','acc','huis','cost'].forEach(k=>Fc[k]+=x[k]||0);});}
+        else if(PD){Fc={zon:0,net:0,acc:0,huis:0,auto:null,cost:0};
+          pastT.forEach(x=>{const k=x.k,g=a=>(PD[a]&&PD[a][k])||0;const z=-g('zon'),n=g('gi')-g('go'),ac=g('bi')-g('bo');
+            Fc.zon+=z;Fc.net+=n;Fc.acc+=ac;Fc.huis+=Math.max(0,-z+n-ac);Fc.cost+=n>=0?n*PR[k]:n*PP[k];});}
+        // plan-weergave: verleden uren tonen het oorspronkelijke plan
+        const VW=window.__dplView||'act', PM=!TOM&&VW==='plan'&&!!PD, DM=!TOM&&VW==='diff'&&!!PD;
+        // oorspronkelijk plan voor een verleden uur (null = geen snapshot voor dat uur)
+        const PX=x=>{if(!PD||!x.past)return null;const h=a=>PD[a]&&(x.k in PD[a]);if(!h('zon')&&!h('gi')&&!h('bi'))return null;
+          const g=a=>(PD[a]&&PD[a][x.k])||0;const z=-g('zon'),n=g('gi')-g('go'),ac=g('bi')-g('bo');
+          return {zon:z,net:n,acc:ac,auto:null,huis:Math.max(0,-z+n-ac),cost:n>=0?n*PR[x.k]:n*PP[x.k]};};
+        // verschil-weergave: werkelijk − plan per uur (alleen afgelopen uren)
+        const DK=['zon','net','acc','huis','cost'];
+        const HV=PM?H.map(x=>{const p=PX(x);return p?Object.assign({},x,p):x;}):(DM?H.map(x=>{const p=PX(x),o=Object.assign({},x,{auto:null});DK.forEach(k=>{o[k]=(p&&x[k]!==null&&p[k]!==null)?x[k]-p[k]:null;});return o;}):H);
+        // cell colouring
+        const maxOf=f=>Math.max(0.5,...HV.map(x=>Math.abs(f(x))));
+        const ROWS=[
+          {n:'Zon',s:'opwek',f:x=>x.zon,pos:'#f2af48',neg:'#f2af48'},
+          {n:'Net',s:'+ afname · − terug',f:x=>x.net,pos:'#55aee8',neg:'#6fd087'},
+          {n:'Thuisaccu',s:'+ laden · − ontladen',f:x=>x.acc,pos:'#6fd087',neg:'#f2af48'},
+          {n:'Huis',s:EV?'excl. auto':'verbruik',f:x=>x.huis,pos:'#9a9da3',neg:'#9a9da3'},
+          {n:'Auto',s:'laadpaal',f:x=>x.auto,pos:'#ae96da',neg:'#ae96da'},
+          {n:'Kosten',s:'€ + betalen · − opbrengst',f:x=>x.cost,pos:'#f2af48',neg:'#6fd087',eur:true},
+        ];
+        if(!EV){ROWS.splice(4,1);KEYS.splice(4,1);SG.splice(4,1);}
+        const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;};
+        const SEL=window.__dplSel||'';
+        window.__dplPick=function(s){window.__dplSel=(s&&window.__dplSel!==s)?s:'';setTimeout(function(){(window.__dplS2&&window.__dplS2.cards||[]).forEach(function(c){try{c.requestUpdate('_config')}catch(e){}})},60);};
+        const cell=(r,x,ri)=>{const v=r.f(x), m=r.eur?Math.max(0.05,...HV.map(y=>Math.abs(r.f(y)))):maxOf(r.f);
+          const na=v===null||v===undefined, z=na||Math.abs(v)<(r.eur?0.005:0.05);
+          const a=z?0:0.18+0.62*Math.min(1,Math.abs(v)/m);
+          const bg=z?'transparent':hexA(DM&&!r.eur?'#8fa3b8':(v>=0?r.pos:r.neg),a);
+          const txt=na?'—':(z?'0':(v>0&&(DM||(!r.eur&&r.n!=='Huis'&&r.n!=='Auto'))?'+':'')+nl(v,r.eur?2:1));
+          const id=ri+'|'+x.k, on=SEL===id;
+          return `<div onpointerup="__dplPick('${id}')" style="cursor:pointer;touch-action:manipulation;user-select:none;height:30px;display:grid;place-items:center;border-radius:6px;background:${bg};font-size:11px;font-weight:${z?400:600};color:${na?'#3e4146':(z?'#5f6268':(a>0.55?'#0c0d0f':'#f0f2f4'))};${on?'outline:2px solid #f0f2f4;outline-offset:-1px;':''}">${txt}</div>`;};
+        const colStyle=x=>`width:${CW}px;flex:none;${x.past&&!YES?'opacity:.5;':''}${x.h==='00'&&x!==H[0]?'border-left:1px dashed #83868c;padding-left:0;':''}`;
+        const hoursRow=H.map(x=>`<div style="${colStyle(x)}text-align:center;font-size:12px;font-weight:${x.h==='00'?700:500};color:${x.now?'#f2af48':(x.h==='00'?'#f0f2f4':'#83868c')};">${x.h}</div>`).join('');
+        const dayRow=H.map(x=>`<div style="${colStyle(x)}height:22px;position:relative;">${x.now?`<span style="position:absolute;left:50%;transform:translateX(-50%);top:0;background:#f2af48;color:#0c0d0f;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap;">nu · ${p2(nowD.getHours())}:${p2(nowD.getMinutes())}</span>`:(x.h==='00'?`<span style="position:absolute;left:4px;top:2px;font-size:11px;font-weight:600;color:#a1a5ab;white-space:nowrap;">${lblD(x.day)}</span>`:'')}</div>`).join('');
+        const bars=H.map(x=>{const hh=Math.max(4,Math.round((x.price-Math.min(0,pmin))/(pmax-Math.min(0,pmin))*BH));
+          return `<div style="${colStyle(x)}height:${BH}px;display:flex;align-items:flex-end;justify-content:center;"><div style="width:30px;height:${hh}px;border-radius:5px 5px 2px 2px;background:${pcol(x.price)};"></div></div>`;}).join('');
+        const prices=H.map(x=>`<div style="${colStyle(x)}text-align:center;font-size:11px;font-weight:600;color:${pcol(x.price)==='#4a4d52'?'#a1a5ab':pcol(x.price)};">${nl(x.price,2).replace(/^0/,'')}</div>`).join('');
+        // SoC: gemeten (doorgetrokken) t/m nu, plan (gestippeld): verleden = oorspronkelijk plan, toekomst = huidig DAO-plan
+        const SOC={}; AT(DAO.soc).forEach(r=>{const t=String(r.time||''); if(t.slice(14,16)==='00') SOC[t.slice(0,13)+':00']=parseFloat(r.value);});
+        const SM=window.__dplSoc||(window.__dplSoc={day:'',t:0,d:{},busy:false});
+        if(SM.day!==todayS){SM.day=todayS;SM.d={};SM.t=0;}
+        if(CFG.bsoc&&!TOM&&!SM.busy&&Date.now()-SM.t>300000&&hass&&hass.callWS){SM.busy=true;const st=new Date(ydS+'T00:00:00');
+          hass.callWS({type:'history/history_during_period',start_time:new Date(st.getTime()-3600e3).toISOString(),entity_ids:[CFG.bsoc],minimal_response:true,no_attributes:true,significant_changes_only:false})
+           .then(r=>{const L=(r[CFG.bsoc]||[]).map(x=>({t:(x.lu||x.lc||0)*1000,v:parseFloat(x.s)})).filter(x=>!isNaN(x.v));
+             const d={},n=Date.now();[ydS,todayS].forEach(D=>{for(let h=0;h<24;h++){const b=new Date(D+'T00:00:00');b.setHours(h);if(b.getTime()>n)break;let v=null;for(const y of L){if(y.t<=b.getTime())v=y.v;else break;}if(v!==null)d[D+' '+p2(h)+':00']=v;}});
+             SM.d=d;SM.t=Date.now();SM.busy=false;C.cards.forEach(c=>{try{if(c.isConnected)c.requestUpdate('_config');}catch(e){}});})
+           .catch(()=>{SM.busy=false;SM.t=Date.now();});
+        }
+        const SH=60, sy=v=>6+(100-Math.max(0,Math.min(100,v)))/100*32;
+        const ni=H.findIndex(x=>x.now);
+        const isP=i=>ni<0?H[i].past:i<=ni, isF=i=>ni<0?!H[i].past:i>=ni;
+        const pts=(src,f)=>H.map((x,i)=>({i,v:src[x.k]})).filter(p=>p.v!=null&&!isNaN(p.v)&&f(p.i));
+        let mP=TOM?[]:pts(SM.d,isP); const mFb=!mP.length; if(mFb) mP=TOM?[]:pts(YES?(Y.r.so||{}):SOC,isP);
+        const oP=(TOM||!PD||!PD.so)?[]:pts(PD.so,isP);
+        let fP=YES?[]:pts(SOC,isF); if(fP.length&&mP.length&&fP[0].i===mP[mP.length-1].i) fP[0]={i:fP[0].i,v:mP[mP.length-1].v};
+        let socRow='';
+        if(mP.length||fP.length){const cx=i=>i*CW+CW/2;
+          const line=(pts,op,dash,w)=>pts.length>1?`<polyline points="${pts.map(p=>cx(p.i)+','+sy(p.v).toFixed(1)).join(' ')}" fill="none" stroke="#d2c64a" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}" ${dash?'stroke-dasharray="3 4"':''}></polyline>`:'';
+          const lblP={}; fP.forEach(p=>lblP[p.i]=p.v); mP.forEach(p=>lblP[p.i]=p.v);
+          const dots=Object.keys(lblP).map(Number).map(i=>{const v=lblP[i], now=H[i].now, pa=!now&&isP(i)&&!mFb, fu=!now&&!isP(i);
+            return `<circle cx="${cx(i)}" cy="${sy(v).toFixed(1)}" r="${now?4.5:(fu?2.5:3)}" fill="${now?'#f0f2f4':(fu?'#17181b':'#d2c64a')}" stroke="#d2c64a" stroke-width="${now?2:(fu?1.5:0)}"></circle><text x="${cx(i)}" y="54" text-anchor="middle" font-size="10" fill="${pa?'#a1a5ab':'#83868c'}">${Math.round(v)}%</text>`;}).join('');
+          socRow=`<svg width="${H.length*CW}" height="${SH}" style="display:block;margin-top:2px;overflow:visible;">${line(oP,0.45,true,1.5)}${line(mP,1,false,2.2)}${line(fP,0.95,true,2)}${dots}</svg>`;}
+        const rows=ROWS.map((r,ri)=>`<div style="display:flex;gap:0;margin-top:4px;">${HV.map(x=>`<div style="${colStyle(x)}padding:0 2px;box-sizing:border-box;">${cell(r,x,ri)}</div>`).join('')}</div>`).join('');
+        // detail-popover bij tik op een cel
+        let pop='';
+        (()=>{if(!SEL)return;const [ri,sk]=SEL.split('|');const r=ROWS[+ri],key=KEYS[+ri],i=H.findIndex(x=>x.k===sk);if(!r||i<0)return;
+          const xa=H[i], p=PX(xa), sg=SG[+ri];
+          const fv=v=>(v===null||v===undefined)?'—':(r.eur?((v<-0.004?'−':'')+'€ '+nl(Math.abs(v),2)):((sg&&v>0.005?'+':'')+nl(v,2)+' kWh'));
+          const va=xa[key], vp=p?p[key]:null;
+          const src=xa.miss?'geen data':(xa.past?(xa.meas?'gemeten (HA)':(YES?'DAO (geregistreerd)':'DAO (geen meting)')):(TOM?'DAO-forecast':(xa.now?'DAO-plan · lopend uur':'DAO-plan')));
+          const ln=(l,v,b)=>`<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#83868c;">${l}</span><span style="font-weight:${b?700:600};color:#f0f2f4;">${v}</span></div>`;
+          let body='';
+          if(xa.past&&p&&va!==null&&vp!==null){const d=va-vp;body=ln('Werkelijk',fv(va),true)+ln('Plan',fv(vp))+`<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#83868c;">Verschil</span><span style="font-weight:600;color:${Math.abs(d)<(r.eur?0.005:0.05)?'#f0f2f4':'#f2af48'};">${(d>(r.eur?0.004:0.004)?'+':(d<-0.004?'−':''))+(r.eur?'€ ':'')+nl(Math.abs(d),2)+(r.eur?'':' kWh')}</span></div>`;}
+          else body=ln('Waarde',fv(va),true);
+          // per kwartier: prijs, DAO-energie (als de DAO kwartierdata levert) en SoC-verloop
+          const QS=YES?(Y.rq||{}):{zon:byT(AT(DAO.zon)),gi:byT(AT(DAO.gi)),go:byT(AT(DAO.go)),bi:byT(AT(DAO.bi)),bo:byT(AT(DAO.bo)),so:byT(AT(DAO.soc))};
+          const qT=['00','15','30','45'].map(m=>xa.k.slice(0,14)+m), nxt=t=>{const d=new Date(t.replace(' ','T'));d.setMinutes(d.getMinutes()+15);return d.toLocaleDateString('en-CA')+' '+p2(d.getHours())+':'+p2(d.getMinutes());};
+          const need={zon:['zon'],net:['gi','go'],acc:['bi','bo'],huis:['zon','gi','go','bi','bo'],cost:['gi','go']}[key]||[];
+          const hasQE=need.some(a=>isQ(QS[a]))&&need.every(a=>isQ(QS[a])||!(QS[a]&&QS[a][xa.k])), g=(a,t)=>(QS[a]&&t in QS[a])?QS[a][t]:0;
+          const pq=(YES?(Y.pq||{}):PQ)[xa.k]||[];
+          const qv=(t,qi)=>{const z=-g('zon',t),n=g('gi',t)-g('go',t),ac=g('bi',t)-g('bo',t);return {zon:z,net:n,acc:ac,huis:Math.max(0,-z+n-ac),cost:n*(pq[qi]!=null?pq[qi]:xa.price)}[key];};
+          const hasS=QS.so&&qT.some(t=>t in QS.so);
+          const qRows=qT.map((t,qi)=>{const s0=hasS?QS.so[t]:null,s1=hasS?QS.so[nxt(t)]:null,dS=(s0!=null&&s1!=null)?s1-s0:null,v=hasQE?qv(t,qi):null;
+            const act=(dS!=null&&Math.abs(dS)>=1)||(v!=null&&Math.abs(v)>=(r.eur?0.005:0.05));
+            return `<tr style="${act?'color:#f0f2f4;':'color:#83868c;'}"><td style="padding:1px 6px 1px 0;font-weight:${act?700:500};">${act?'<span style="color:#f2af48;">●</span> ':''}${t.slice(11)}</td><td style="text-align:right;padding:1px 6px;">${pq[qi]!=null?nl(pq[qi],2):'—'}</td>${hasQE?`<td style="text-align:right;padding:1px 6px;">${r.eur?nl(v,2):((v>0.005&&sg?'+':'')+nl(v,2))}</td>`:''}<td style="text-align:right;padding:1px 0 1px 6px;color:${dS==null||Math.abs(dS)<1?'inherit':(dS>0?'#6fd087':'#f2af48')};">${s0==null?'—':Math.round(s0)+(dS!=null&&Math.abs(dS)>=1?'→'+Math.round(s1):'')+'%'}</td></tr>`;}).join('');
+          const qTab=`<div style="margin-top:6px;padding-top:6px;border-top:1px solid #2c2f33;"><table style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.6;"><tr style="color:#83868c;"><td>Kwartier</td><td style="text-align:right;padding:0 6px;">€/kWh</td>${hasQE?`<td style="text-align:right;padding:0 6px;">${r.eur?'€':'kWh'}</td>`:''}<td style="text-align:right;">SoC</td></tr>${qRows}</table>${hasQE?'':'<div style="font-size:10.5px;color:#6b6e74;margin-top:2px;">De DAO levert energie per uur; de SoC laat zien wanneer de accu iets doet.</div>'}</div>`;
+          const rowsTop=22+18+BH+20+(socRow?SH+2:0), top=rowsTop+(+ri)*34+4, up=top>=300;
+          const left=Math.max(0,Math.min(H.length*CW-250,i*CW+CW/2-125));
+          pop=`<div id="pl-pop" data-x="${left}" onpointerup="__dplPick('')" style="position:absolute;z-index:20;left:${16+LW+left}px;top:${16+(up?top-6:top+36)}px;${up?'transform:translateY(-100%);':''}width:250px;box-sizing:border-box;background:#1d1f23;border:1px solid #34373b;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.7;box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px;"><span style="font-size:13px;font-weight:700;color:#f0f2f4;">${r.n} · ${xa.h}:00–${p2((+xa.h+1)%24)}:00</span><span style="color:#83868c;font-size:11px;">✕</span></div>
+        ${body}${ln('Bron',`<span style="font-weight:500;color:#a1a5ab;">${src}</span>`)}${ln('Prijs afname',`<span style="font-weight:500;color:#a1a5ab;">€ ${nl(xa.price,3)}/kWh${EST[xa.k]?' (afgeleid)':''}</span>`)}${(()=>{const pp=PP[xa.k];return ln('Teruglevering',`<span style="font-weight:500;color:#a1a5ab;">${(pp!=null&&Math.abs(pp-xa.price)>0.0005)?'€ '+nl(pp,3)+'/kWh':'gelijk aan afname'}</span>`);})()}${qTab}</div>`;})();
+        // huidig uur: subtiele kolomband over de volle hoogte
+        const band=ni<0?'':`<div style="position:absolute;z-index:-1;left:${ni*CW}px;width:${CW}px;top:0;bottom:0;border-radius:8px;background:rgba(242,175,72,0.07);box-shadow:inset 0 0 0 1px rgba(242,175,72,0.18);pointer-events:none;"></div>`;
+        const lab=(t,s,h)=>`<div style="height:${h}px;display:flex;flex-direction:column;justify-content:center;"><div style="font-size:13px;font-weight:600;color:#f0f2f4;">${t}</div>${s?`<div style="font-size:11px;color:#83868c;line-height:1.2;">${s}</div>`:''}</div>`;
+        const labels=`<div style="width:${LW}px;flex:none;padding-right:8px;box-sizing:border-box;">
+        <div style="height:22px;"></div>${lab('','',18)}<div style="height:${BH}px;display:flex;align-items:flex-end;"><div style="font-size:12px;color:#83868c;">Prijs</div></div>
+        ${lab('€/kWh','',20)}${socRow?`<div style="margin-top:2px;">${lab('SoC','batterij',SH)}</div>`:''}${ROWS.map(r=>`<div style="margin-top:4px;">${lab(r.n,r.s,30)}</div>`).join('')}</div>`;
+        const fmt=(v,eur,sg)=>(v===null||v===undefined)?'—':((sg&&v>0.05?'+':'')+nl(v,eur?2:1));
+        const planAt=F.at?new Date(F.at):null, mid=new Date(); mid.setHours(0,0,0,0);
+        const planS=!planAt?'':(planAt.getTime()<=mid.getTime()+60000?'het plan van 00:00':'het eerste plan van vandaag ('+p2(planAt.getHours())+':'+p2(planAt.getMinutes())+')');
+        const totCol=`<div style="width:128px;flex:none;margin-left:12px;padding-left:12px;border-left:1px solid #252729;">
+        <div style="height:${22+18+BH}px;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:2px;">
+        <div style="font-size:12px;font-weight:600;color:#a1a5ab;">Totaal ${YES?'gisteren':(TOM?'morgen':'vandaag')}</div><div style="font-size:11px;color:#83868c;">00:00 – ${(TOM||YES)?'24':p2(nowD.getHours())}:00</div></div>
+        <div style="height:20px;display:flex;align-items:center;font-size:11px;color:#83868c;"><span style="flex:1;text-align:right;">Forecast</span><span style="flex:1;text-align:right;">Actual</span></div>
+        ${socRow?`<div style="height:${SH+2}px;"></div>`:''}
+        ${ROWS.map((r,i)=>{const k=KEYS[i];return `<div style="margin-top:4px;height:30px;display:flex;align-items:center;font-size:12px;"><span style="flex:1;text-align:right;color:#83868c;">${Fc?fmt(Fc[k],r.eur,SG[i]):'…'}</span><span style="flex:1;text-align:right;font-weight:600;color:#f0f2f4;">${TOM?'–':fmt(A[k],r.eur,SG[i])}</span></div>`;}).join('')}
+        </div>`;
+        setTimeout(()=>{try{const sc=this.shadowRoot.querySelector('#pl-scroll');if(sc&&!sc.dataset.done){const SL=window.__dplSL;sc.scrollLeft=(SL&&Date.now()-SL.t<120000&&SL.d===(TOM?'t':(YES?'y':'v')))?SL.v:Math.max(0,(ni-2)*CW);sc.dataset.done='1';}const pp=this.shadowRoot.querySelector('#pl-pop');if(sc&&pp){const x=+pp.dataset.x-sc.scrollLeft;pp.style.left=(x+LW+16)+'px';pp.style.visibility=(x<-200||x>sc.clientWidth)?'hidden':'visible';}}catch(e){}},0);
+        const dv=(Fc&&A.cost!==null)?A.cost-Fc.cost:null;
+        const autoC=pastT.reduce((t,x)=>t+(x.auto||0)*x.price,0), opb=A.cost!==null&&A.cost<0;
+        const dvW=v=>v>0?(opb?'minder opbrengst':'duurder'):(opb?'meer opbrengst':'goedkoper');
+        const dvC=v=>Math.abs(v)<0.005?'#f0f2f4':(v>0?'#f2af48':'#6fd087');
+        const devChip=(dv===null||pastT.length===0)?'':`<span style="display:inline-flex;align-items:center;gap:6px;background:#202225;border-radius:8px;padding:5px 10px;font-size:13px;white-space:nowrap;">${Math.abs(dv)<0.005?`<strong style="font-weight:600;">gelijk aan plan</strong>`:`<strong style="font-weight:600;color:${dvC(dv)};">€ ${nl(Math.abs(dv),2)} ${dvW(dv)} dan gepland</strong>`}${autoC>=0.005?`<span style="color:#a1a5ab;">· waarvan auto € ${nl(autoC,2)} · overig</span><strong style="font-weight:600;color:${dvC(dv-autoC)};">${(dv-autoC)>0.005?'+':((dv-autoC)<-0.005?'−':'')}€ ${nl(Math.abs(dv-autoC),2)}</strong>`:''}</span>`;
+        const seg=(lbl,val)=>{const on=VW===val||(val==='act'&&!PM&&!DM);return `<span onpointerup="${on?'':`__dplSet('__dplView','${val}')`}" style="cursor:pointer;touch-action:manipulation;user-select:none;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;${on?'background:#252729;color:#f0f2f4;':'color:#83868c;'}">${lbl}</span>`;};
+        const toggle=(PD&&!TOM)?`<span style="display:inline-flex;background:#202225;border-radius:8px;padding:2px;gap:2px;">${seg('Werkelijk','act')}${seg('Plan','plan')}${seg('Verschil','diff')}</span>`:'';
+        // voetregel: bijgewerkt + verversen
+        const DL=states[EL(DAO.gi)[0]], luD=DL&&DL.last_updated?new Date(DL.last_updated):null, hm=d=>p2(d.getHours())+':'+p2(d.getMinutes());
+        const busy=C.busy||F.busy||SM.busy||Y.busy;
+        const RF="['__dplS2','__dplFc','__dplSoc','__dplY','__dplLastF'].forEach(function(n){if(window[n])window[n].t=0;});setTimeout(function(){(window.__dplS2&&window.__dplS2.cards||[]).forEach(function(c){try{c.requestUpdate('_config')}catch(e){}})},60);";
+        const upd=`<div style="display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:#83868c;flex-wrap:wrap;"><span>Plan bijgewerkt ${luD?hm(luD):'–'} · metingen ${C.t?hm(new Date(C.t)):'–'}</span><span onpointerup="${busy?'':RF}" style="cursor:pointer;touch-action:manipulation;user-select:none;padding:4px 10px;border-radius:6px;background:#202225;color:#a1a5ab;font-weight:600;">${busy?'Verversen…':'↻ Verversen'}</span></div>`;
+        const BAL=(CFG.mode?states[CFG.mode]:null), ZC=!!BAL&&BAL.state==='on';
+        const modeChip=ZC?`<span title="De DAO laat de accu dit kwartier balanceren (zelfconsumptie) in plaats van een vast laad- of ontlaadvermogen te sturen." style="display:inline-flex;align-items:center;gap:6px;background:#2a2011;border:1px solid #4f3815;border-radius:8px;padding:4px 10px;font-size:13px;white-space:nowrap;color:#f2af48;font-weight:600;"><span style="width:7px;height:7px;border-radius:50%;background:#f2af48;"></span>Zelfconsumptie <span style="font-weight:400;color:#c99a52;">· dit kwartier</span></span>`:'';
+        return `${HEAD}<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;">${dayT}${modeChip}${tot}${devChip}
+        <span style="flex:1;"></span>
+        ${toggle}
+        <span style="display:inline-flex;gap:14px;font-size:12px;color:#a1a5ab;">
+        <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;border-radius:3px;background:#6fd087;"></span>goedkoop</span>
+        <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;border-radius:3px;background:#4a4d52;"></span>normaal</span>
+        <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;border-radius:3px;background:#f2af48;"></span>duur</span></span></div>
+        <div style="background:#17181b;border:1px solid #252729;border-radius:14px;padding:16px 16px 12px;display:flex;position:relative;">${pop}
+        ${labels}
+        <div id="pl-scroll" onscroll="window.__dplSL={v:this.scrollLeft,t:Date.now(),d:'${TOM?'t':(YES?'y':'v')}'};var p=this.parentNode.querySelector('#pl-pop');if(p){var x=+p.dataset.x-this.scrollLeft;p.style.left=(x+${LW}+16)+'px';p.style.visibility=(x<-200||x>this.clientWidth)?'hidden':'visible';}" style="overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;flex:1;min-width:0;">
+        <div style="width:${H.length*CW}px;position:relative;z-index:0;">${band}
+        <div style="display:flex;">${dayRow}</div>
+        <div style="display:flex;height:18px;align-items:center;">${hoursRow}</div>
+        <div style="display:flex;">${bars}</div>
+        <div style="display:flex;height:20px;align-items:center;">${prices}</div>
+        ${socRow}
+        ${rows}
+        <div style="display:flex;height:22px;align-items:center;margin-top:4px;">${hoursRow}</div>
+        </div></div>
+        ${totCol}</div>
+        ${upd}
+        <div style="font-size:12px;color:#83868c;margin-top:6px;line-height:1.5;">kWh per uur: verleden = gemeten (HA-statistieken), huidig uur en later = DAO-planning. Huis = zon + net − thuisaccu${EV?' − auto':''} (energiebalans).${EV?' Auto = gemeten verbruik laadpaal.':''} Kosten = net × prijs. SoC: doorgetrokken = gemeten, gestippeld = plan. — = geen data. Tik op een cel voor details.${PM?' <strong style="color:#a1a5ab;">Plan-weergave: afgelopen uren tonen het oorspronkelijke DAO-plan.</strong>':''}${DM?' <strong style="color:#a1a5ab;">Verschil-weergave: werkelijk − plan per uur. Kosten: groen = goedkoper dan gepland, amber = duurder; kWh-rijen: intensiteit = grootte van de afwijking.</strong>':''} ${YES?'Gisteren: Forecast = het eerste DAO-plan van de dag, Actual = gemeten (HA-statistieken, blijven onbeperkt bewaard). Plan en prijzen komen uit de recorder-historie (standaard 10 dagen); die bepaalt hoe ver je terug kunt.':TOM?('Morgen: alle waarden zijn DAO-forecast; Actual volgt morgen.'+(H.some(x=>EST[x.k])?' Prijzen morgen afgeleid van de spotprijs (zelfde btw en opslag als vandaag).':'')):`Totaal vandaag: Forecast = ${planS||'DAO-plan'}, Actual = gemeten; beide over 00:00 t/m het vorige uur.`}</div>`;
+        ]]]
